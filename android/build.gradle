@@ -13,6 +13,30 @@ subprojects {
     project.evaluationDependsOn(":app")
 }
 
+// Pastikan semua plugin library (mis. file_picker) dikompilasi minimal dengan compileSdk 36
+// agar cocok dengan flutter_plugin_android_lifecycle & Flutter 3.50+.
+subprojects { subproject ->
+    def applyCompileSdk36 = {
+        if (subproject.hasProperty("android")) {
+            def androidExt = subproject.android
+            if (androidExt.hasProperty("compileSdkVersion")) {
+                def current = androidExt.compileSdkVersion?.toString()
+                if (current != null && (current.startsWith("android-3") || current.startsWith("android-2"))) {
+                    def apiNum = current.replace("android-", "").replaceAll("[^0-9]", "")
+                    if (apiNum.isInteger() && apiNum.toInteger() < 36) {
+                        androidExt.compileSdkVersion 36
+                    }
+                }
+            }
+        }
+    }
+    if (subproject.state.executed) {
+        applyCompileSdk36()
+    } else {
+        subproject.afterEvaluate { applyCompileSdk36() }
+    }
+}
+
 tasks.register("clean", Delete) {
     delete rootProject.buildDir
 }
