@@ -12,8 +12,11 @@ import '../../../core/errors/app_exception.dart';
 import '../../../core/utils/file_utils.dart';
 import '../../documents/data/document_model.dart';
 import '../../documents/data/document_repository.dart';
+import '../../scanner/data/image_enhancer.dart';
 
 /// Layanan ekspor PDF/JPG, bagikan (WhatsApp, Drive, email), dan cetak (Android Print / AirPrint).
+/// Otomatis menyesuaikan orientasi halaman (portrait/landscape) dan rasio kertas
+/// agar teks, gambar, dan tanda tangan selalu tampil besar, tajam, dan tidak terpotong.
 class ExportService {
   ExportService({required DocumentRepository repository}) : _repository = repository;
 
@@ -32,17 +35,23 @@ class ExportService {
       creator: 'PindaiKu Offline Scanner',
     );
 
-    final pageFormat = _resolvePdfPageFormat(document.paperSize);
-
     for (final imgBytes in pagesBytes) {
+      final dims = ImageEnhancer.readDimensions(imgBytes);
+      final pageFormat = _resolvePdfPageFormat(document.paperSize, dims);
+      final margin = document.paperSize == PaperSizeOption.autoFit ? 0.0 : 8.0;
       final image = pw.MemoryImage(imgBytes);
+
       pdf.addPage(
         pw.Page(
           pageFormat: pageFormat,
-          margin: const pw.EdgeInsets.all(12),
+          margin: pw.EdgeInsets.all(margin),
           build: (context) {
             return pw.Center(
-              child: pw.Image(image, fit: pw.BoxFit.contain),
+              child: pw.Image(
+                image,
+                fit: pw.BoxFit.contain,
+                dpi: 300,
+              ),
             );
           },
         ),
@@ -113,18 +122,28 @@ class ExportService {
     );
   }
 
-  PdfPageFormat _resolvePdfPageFormat(PaperSizeOption option) {
-    switch (option) {
-      case PaperSizeOption.letter:
-        return PdfPageFormat.letter;
-      case PaperSizeOption.f4:
-        return const PdfPageFormat(
+  PdfPageFormat _resolvePdfPageFormat(
+    PaperSizeOption option,
+    ({int width, int height})? imageDims,
+  ) {
+    final isLandscape = imageDims != null && imageDims.width > imageDims.height;
+
+    if (option == PaperSizeOption.autoFit && imageDims != null && imageDims.width > 0 && imageDims.height > 0) {
+      // Gunakan lebar standar A4 dan tinggi proporsional agar 100% pas tanpa area putih berlebih.
+      final ratio = imageDims.height / imageDims.width;
+      final baseWidth = isLandscape ? PdfPageFormat.a4.height : PdfPageFormat.a4.width;
+      return PdfPageFormat(baseWidth, baseWidth * ratio);
+    }
+
+    final baseFormat = switch (option) {
+      PaperSizeOption.letter => PdfPageFormat.letter,
+      PaperSizeOption.f4 => const PdfPageFormat(
           215 * PdfPageFormat.mm,
           330 * PdfPageFormat.mm,
-        );
-      case PaperSizeOption.a4:
-      case PaperSizeOption.autoFit:
-        return PdfPageFormat.a4;
-    }
+        ),
+      PaperSizeOption.a4 || PaperSizeOption.autoFit => PdfPageFormat.a4,
+    };
+
+    return isLandscape ? baseFormat.landscape : baseFormat.portrait;
   }
 }

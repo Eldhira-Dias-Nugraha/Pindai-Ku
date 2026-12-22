@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite_sqlcipher/sqflite.dart';
@@ -12,6 +11,7 @@ import '../../../core/errors/app_exception.dart';
 import '../../../core/security/encryption_service.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/constants.dart';
+import '../../scanner/data/image_enhancer.dart';
 import 'document_model.dart';
 
 /// Repository penyimpanan dokumen & folder secara offline dan terenkripsi.
@@ -126,14 +126,16 @@ class DocumentRepository {
   }
 
   /// Menyimpan dokumen baru dari daftar path gambar hasil scan / impor.
-  /// Setiap gambar dikompresi sesuai [quality] lalu dienkripsi AES-256-GCM.
+  /// Setiap gambar diputar/diperjelas sesuai opsi lalu dienkripsi AES-256-GCM.
   Future<ScannedDocument> saveScannedDocument({
     required String title,
     required String folderId,
     required List<String> sourceImagePaths,
+    List<int>? pageQuarterTurns,
+    ScanFilterMode filterMode = ScanFilterMode.documentClear,
     ExportFormat format = ExportFormat.pdf,
     PaperSizeOption paperSize = PaperSizeOption.a4,
-    int quality = 85,
+    int quality = 92,
   }) async {
     if (sourceImagePaths.isEmpty) {
       throw const StorageException('Tidak ada halaman yang dapat disimpan.');
@@ -152,7 +154,15 @@ class DocumentRepository {
       if (!await srcFile.exists()) continue;
 
       final rawBytes = await srcFile.readAsBytes();
-      final optimizedBytes = _compressImage(rawBytes, quality);
+      final turns = (pageQuarterTurns != null && i < pageQuarterTurns.length)
+          ? pageQuarterTurns[i]
+          : 0;
+      final optimizedBytes = _compressImage(
+        rawBytes,
+        quality,
+        quarterTurns: turns,
+        filterMode: filterMode,
+      );
 
       final pageId = _uuid.v4();
       final encryptedPath = p.join(vaultDir, '${docId}_$pageId.pdk.enc');
@@ -263,22 +273,18 @@ class DocumentRepository {
     }
   }
 
-  Uint8List _compressImage(Uint8List rawBytes, int quality) {
+  Uint8List _compressImage(
+    Uint8List rawBytes,
+    int quality, {
+    int quarterTurns = 0,
+    ScanFilterMode filterMode = ScanFilterMode.documentClear,
+  }) {
     try {
-      final decoded = img.decodeImage(rawBytes);
-      if (decoded == null) return rawBytes;
-
-      // Batasi sisi terpanjang 2200px agar tajam untuk A4 tapi ukuran file hemat.
-      img.Image processed = decoded;
-      const maxDim = 2200;
-      if (decoded.width > maxDim || decoded.height > maxDim) {
-        processed = decoded.width >= decoded.height
-            ? img.copyResize(decoded, width: maxDim)
-            : img.copyResize(decoded, height: maxDim);
-      }
-
-      return Uint8List.fromList(
-        img.encodeJpg(processed, quality: quality.clamp(40, 95)),
+      return ImageEnhancer.processPage(
+        rawBytes,
+        quarterTurns: quarterTurns,
+        filter: filterMode,
+        quality: quality,
       );
     } catch (_) {
       return rawBytes;

@@ -36,7 +36,7 @@ class _SaveDocumentSheetState extends ConsumerState<SaveDocumentSheet> {
   String _selectedFolderId = AppConstants.folderWorkId;
   ExportFormat _format = ExportFormat.pdf;
   PaperSizeOption _paperSize = PaperSizeOption.a4;
-  int _quality = 85;
+  int _quality = 92;
 
   @override
   void initState() {
@@ -141,9 +141,9 @@ class _SaveDocumentSheetState extends ConsumerState<SaveDocumentSheet> {
               ),
               Slider(
                 value: _quality.toDouble(),
-                min: 50,
-                max: 95,
-                divisions: 9,
+                min: 60,
+                max: 98,
+                divisions: 19,
                 label: '$_quality%',
                 onChanged: (v) => setState(() => _quality = v.round()),
               ),

@@ -34,10 +34,27 @@ class ScanService {
     }
   }
 
+  /// Mengambil foto dokumen full-frame resolusi penuh langsung dari kamera perangkat
+  /// (tanpa crop otomatis yang memotong pinggir atau memudarkan tanda tangan).
+  Future<String?> captureFullFramePhoto() async {
+    try {
+      final picked = await _imagePicker.pickImage(
+        source: ImageSource.camera,
+        imageQuality: 100,
+      );
+      return picked?.path;
+    } catch (e) {
+      AppLogger.error('ScanService', 'Pengambilan foto kamera gagal', e);
+      throw const ScannerException(
+        'Kamera tidak dapat dibuka. Pastikan izin kamera aktif di Pengaturan perangkat.',
+      );
+    }
+  }
+
   /// Impor satu atau banyak gambar dari galeri perangkat.
   Future<List<String>> importFromGallery() async {
     try {
-      final picked = await _imagePicker.pickMultiImage(imageQuality: 92);
+      final picked = await _imagePicker.pickMultiImage(imageQuality: 98);
       return picked.map((x) => x.path).toList();
     } catch (e) {
       AppLogger.error('ScanService', 'Impor galeri gagal', e);
