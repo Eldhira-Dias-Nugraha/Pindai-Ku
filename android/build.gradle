@@ -28,19 +28,18 @@ subprojects { subproject ->
                     }
                 }
             }
-            // Hindari bug AGP 9.3.1 lintVitalAnalyzeRelease di JDK 17 (NoSuchMethodError List.removeLast)
-            if (androidExt.hasProperty("lint")) {
-                androidExt.lint {
-                    checkReleaseBuilds = false
-                    abortOnError = false
-                }
-            }
         }
     }
     if (subproject.state.executed) {
         applyCompileSdk36()
     } else {
         subproject.afterEvaluate { applyCompileSdk36() }
+    }
+    // Hindari bug AGP 9.3.1 lintVitalAnalyzeRelease di JDK 17 (NoSuchMethodError List.removeLast)
+    subproject.tasks.configureEach { task ->
+        if (task.name.toLowerCase().contains("lintvital")) {
+            task.enabled = false
+        }
     }
 }
 
