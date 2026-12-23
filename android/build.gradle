@@ -28,6 +28,13 @@ subprojects { subproject ->
                     }
                 }
             }
+            // Hindari bug AGP 9.3.1 lintVitalAnalyzeRelease di JDK 17 (NoSuchMethodError List.removeLast)
+            if (androidExt.hasProperty("lint")) {
+                androidExt.lint {
+                    checkReleaseBuilds = false
+                    abortOnError = false
+                }
+            }
         }
     }
     if (subproject.state.executed) {
