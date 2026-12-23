@@ -17,6 +17,11 @@
 # Biometric / local_auth
 -keep class androidx.biometric.** { *; }
 
+# Abaikan class Play Core deferred components yang tidak dipakai aplikasi
+-dontwarn com.google.android.play.core.splitcompat.**
+-dontwarn com.google.android.play.core.splitinstall.**
+-dontwarn com.google.android.play.core.tasks.**
+
 # Hapus log debug dari rilis produksi
 -assumenosideeffects class android.util.Log {
     public static int d(...);
